@@ -12,6 +12,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/auth';
 import { Colors, Spacing, BorderRadius, Typography, Shadows } from '@/constants/theme';
@@ -57,8 +58,16 @@ export default function SignInScreen() {
         keyboardShouldPersistTaps="handled">
         {/* App Hero / Logo */}
         <View style={styles.header}>
-          <View style={[styles.iconContainer, { backgroundColor: colors.primaryLight }]}>
-            <Ionicons name="gift" size={36} color={colors.primary} />
+          <View style={[styles.iconContainer, Shadows?.medium]}>
+            <Image
+              source={
+                colorScheme === 'dark'
+                  ? require('../../../assets/images/icon-dark.png')
+                  : require('../../../assets/images/icon.png')
+              }
+              style={styles.appIcon}
+              contentFit="cover"
+            />
           </View>
           <Text style={[styles.title, { color: colors.text }]}>Gift Wishlist</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
@@ -199,12 +208,15 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xxl,
   },
   iconContainer: {
-    width: 68,
-    height: 68,
-    borderRadius: BorderRadius.xl,
-    justifyContent: 'center',
-    alignItems: 'center',
+    width: 80,
+    height: 80,
+    borderRadius: 20,
+    overflow: 'hidden',
     marginBottom: Spacing.md,
+  },
+  appIcon: {
+    width: '100%',
+    height: '100%',
   },
   title: {
     ...Typography.h1,
