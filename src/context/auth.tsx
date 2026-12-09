@@ -1,8 +1,10 @@
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
+import { AppState, AppStateStatus } from 'react-native';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { Profile } from '@/types/database.types';
 import { WidgetService } from '@/services/widget';
+import { ShareAuthService } from '@/services/share-auth';
 
 interface AuthContextType {
   session: Session | null;
@@ -130,10 +132,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }, 2000);
 
-    // Initial session check
-    supabase.auth
-      .getSession()
-      .then(({ data: { session: currentSession } }) => {
+    // Initial session check (first adopt any token rotated by the iOS Share Extension)
+    const initializeSession = async () => {
+      try {
+        const extensionTokens = ShareAuthService.consumeExtensionRefreshedTokens();
+        if (extensionTokens) {
+          await supabase.auth.setSession(extensionTokens).catch((err) => {
+            console.warn('Failed to adopt extension-refreshed session:', err);
+          });
+        }
+
+        const {
+          data: { session: currentSession },
+        } = await supabase.auth.getSession();
+
         if (!isMounted) return;
         setSession(currentSession);
         setUser(currentSession?.user ?? null);
@@ -142,12 +154,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (currentSession?.user) {
           ensureProfile(currentSession.user);
           WidgetService.updateWidgetSnapshot({ isLoggedIn: true });
+          ShareAuthService.syncSession(currentSession);
+        } else {
+          ShareAuthService.clearSession();
         }
-      })
-      .catch((err) => {
+      } catch (err) {
         console.warn('Get session error:', err);
         if (isMounted) setIsLoading(false);
-      });
+      }
+    };
+
+    initializeSession();
 
     // Listen for auth state changes
     const {
@@ -161,8 +178,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (newSession?.user) {
         ensureProfile(newSession.user);
         WidgetService.updateWidgetSnapshot({ isLoggedIn: true });
+        ShareAuthService.syncSession(newSession);
       } else {
         setProfile(null);
+        ShareAuthService.clearSession();
+      }
+    });
+
+    // When returning to foreground, adopt any session refreshed by the Share Extension
+    const appStateSubscription = AppState.addEventListener('change', (nextState: AppStateStatus) => {
+      if (nextState === 'active') {
+        const extensionTokens = ShareAuthService.consumeExtensionRefreshedTokens();
+        if (extensionTokens) {
+          supabase.auth.setSession(extensionTokens).catch((err) => {
+            console.warn('Failed to sync extension-refreshed session on resume:', err);
+          });
+        }
       }
     });
 
@@ -170,6 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isMounted = false;
       clearTimeout(safetyTimer);
       subscription.unsubscribe();
+      appStateSubscription.remove();
     };
   }, []);
 
@@ -220,6 +252,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true);
     await supabase.auth.signOut();
     await WidgetService.clearWidgetSnapshot();
+    ShareAuthService.clearSession();
     setSession(null);
     setUser(null);
     setProfile(null);

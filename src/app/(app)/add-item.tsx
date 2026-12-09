@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,22 +13,23 @@ import {
   useColorScheme,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/auth';
 import { WishlistService } from '@/services/wishlist';
-import { fetchLinkMetadata, isValidWebUrl } from '@/services/metadata';
+import { extractUrlFromText, fetchLinkMetadata, isValidWebUrl } from '@/services/metadata';
 import { Colors, Spacing, BorderRadius, Typography, Shadows } from '@/constants/theme';
 import { PreferenceLevel } from '@/types/database.types';
 
 export default function AddItemScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ url?: string; title?: string }>();
   const { user } = useAuth();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
 
-  const [url, setUrl] = useState('');
-  const [title, setTitle] = useState('');
+  const [url, setUrl] = useState(typeof params.url === 'string' ? params.url : '');
+  const [title, setTitle] = useState(typeof params.title === 'string' ? params.title : '');
   const [imageUrl, setImageUrl] = useState('');
   const [approxPrice, setApproxPrice] = useState('');
   const [preferenceLevel, setPreferenceLevel] = useState<PreferenceLevel>('would_love');
@@ -37,18 +38,24 @@ export default function AddItemScreen() {
   const [isInspecting, setIsInspecting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [hasInspected, setHasInspected] = useState(false);
+  const didAutoInspectParamRef = useRef(false);
 
   // Best-effort automatic metadata extraction
   const handleInspectUrl = async (targetUrl?: string) => {
-    const urlToTest = (targetUrl || url).trim();
-    if (!urlToTest) {
+    const rawCandidate = (targetUrl || url).trim();
+    const urlToTest = extractUrlFromText(rawCandidate);
+    if (!rawCandidate) {
       Alert.alert('Missing URL', 'Please paste a valid product link first.');
       return;
     }
 
-    if (!isValidWebUrl(urlToTest)) {
+    if (!urlToTest) {
       Alert.alert('Invalid URL', 'Please enter a valid link starting with http:// or https://');
       return;
+    }
+
+    if (urlToTest !== url) {
+      setUrl(urlToTest);
     }
 
     setIsInspecting(true);
@@ -57,6 +64,9 @@ export default function AddItemScreen() {
       const meta = await fetchLinkMetadata(urlToTest);
       setHasInspected(true);
 
+      if (meta.url && isValidWebUrl(meta.url)) {
+        setUrl(meta.url);
+      }
       if (meta.title && !title) {
         setTitle(meta.title);
       }
@@ -72,6 +82,17 @@ export default function AddItemScreen() {
       setIsInspecting(false);
     }
   };
+
+  useEffect(() => {
+    if (
+      !didAutoInspectParamRef.current &&
+      typeof params.url === 'string' &&
+      extractUrlFromText(params.url)
+    ) {
+      didAutoInspectParamRef.current = true;
+      handleInspectUrl(params.url);
+    }
+  }, [params.url]);
 
   const handleSave = async () => {
     if (!user) return;
@@ -157,9 +178,10 @@ export default function AddItemScreen() {
                 value={url}
                 onChangeText={(text) => {
                   setUrl(text);
-                  // If pasted a valid URL, auto-inspect
-                  if (isValidWebUrl(text) && !hasInspected) {
-                    handleInspectUrl(text);
+                  // If pasted a valid URL (or messy shared text containing one), auto-inspect
+                  const detectedUrl = extractUrlFromText(text);
+                  if (detectedUrl && !hasInspected) {
+                    handleInspectUrl(detectedUrl);
                   }
                 }}
                 autoCapitalize="none"

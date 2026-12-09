@@ -74,6 +74,15 @@
                       "group.com.calebsiegel.wishlist"
                     ]
                   }
+                },
+                {
+                  "bundleIdentifier": "com.calebsiegel.wishlist.share",
+                  "targetName": "WishlistShare",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.calebsiegel.wishlist"
+                    ]
+                  }
                 }
               ]
             }

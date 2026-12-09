@@ -47,14 +47,14 @@ const ExpoSecureStoreAdapter = {
   },
 };
 
-const supabaseUrl =
+export const SUPABASE_URL =
   process.env.EXPO_PUBLIC_SUPABASE_URL ||
   'https://ifalzylyjuroqlicfyge.supabase.co';
-const supabaseAnonKey =
+export const SUPABASE_ANON_KEY =
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
   'sb_publishable_lFa0BVBYatOrU06SyjLI7A_y-mIOgOi';
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
     storage: ExpoSecureStoreAdapter,
     autoRefreshToken: true,

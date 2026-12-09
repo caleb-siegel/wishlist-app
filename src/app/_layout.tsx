@@ -28,12 +28,25 @@ function RootNavigator() {
     if (url && !isLoading) {
       try {
         const parsed = Linking.parse(url);
-        if (parsed.path === 'occasions') {
+        const route = parsed.path || parsed.hostname || '';
+        if (route === 'occasions') {
           router.push('/(app)/(tabs)/occasions');
-        } else if (parsed.path === 'my-list') {
+        } else if (route === 'my-list') {
           router.push('/(app)/(tabs)/my-list');
-        } else if (parsed.path === 'shared') {
+        } else if (route === 'shared') {
           router.push('/(app)/(tabs)/shared');
+        } else if (route === 'add-item') {
+          const sharedUrl =
+            typeof parsed.queryParams?.url === 'string' ? parsed.queryParams.url : undefined;
+          const sharedTitle =
+            typeof parsed.queryParams?.title === 'string' ? parsed.queryParams.title : undefined;
+          router.push({
+            pathname: '/(app)/add-item',
+            params: {
+              ...(sharedUrl ? { url: sharedUrl } : {}),
+              ...(sharedTitle ? { title: sharedTitle } : {}),
+            },
+          });
         }
       } catch (e) {
         console.warn('Failed to parse deep link:', e);
